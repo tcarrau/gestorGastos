@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: gestor-gastos-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gestor_gastos
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Descomentar cuando agregues los Dockerfiles de backend y frontend
+  # backend:
+  #   build: ./backend
+  #   container_name: gestor-gastos-backend
+  #   ports:
+  #     - "8080:8080"
+  #   env_file:
+  #     - ./backend/.env
+  #   depends_on:
+  #     - db
+
+  # frontend:
+  #   build: ./frontend
+  #   container_name: gestor-gastos-frontend
+  #   ports:
+  #     - "5173:5173"
+  #   env_file:
+  #     - ./frontend/.env
+  #   depends_on:
+  #     - backend
+
+volumes:
+  postgres_data:
