@@ -24,13 +24,15 @@ public class User {
     protected User() {}
 
     // 7. Tu constructor para crear objetos válidos
-    public User(String userName, ExpenseGroup group) {
+    public User(String userName ,String mail) {
         this.user_name = userName;
+        this.email = mail;
     }
 
     // 8. Getters (y setters solo para los campos que quieras permitir editar)
     public Long getId() { return id; }
     public String getNombre() { return user_name; }
     public Instant getFechaCreacion() { return this.createdAt;}
+    public String getEmail() { return this.email;}
 
 }
