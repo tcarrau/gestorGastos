@@ -2,7 +2,6 @@ package com.tomas.backend.dto;
 
 import com.tomas.backend.model.GroupMember;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 
 public record GroupMemberResponse(

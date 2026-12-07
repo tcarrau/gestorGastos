@@ -2,7 +2,12 @@ package com.tomas.backend.repository;
 
 import com.tomas.backend.model.ExpenseSplit;
 import org.springframework.data.jpa.repository.JpaRepository;
-import java.util.Optional;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
 
 public interface ExpenseSplitRepository extends JpaRepository<ExpenseSplit, Long> {
+    @Query("SELECT es FROM ExpenseSplit es JOIN FETCH es.user WHERE es.expense.id IN :expenseIds")
+    List<ExpenseSplit> findByExpenseIdInWithUser(@Param("expenseIds") List<Long> expenseIds);
 }
