@@ -239,7 +239,7 @@ class BalanceServiceTest {
     }
 
     private static User user(Long id, String name, String email) {
-        User u = new User(name, email);
+        User u = new User(name, email, "hashed-password");
         ReflectionTestUtils.setField(u, "id", id);
         return u;
     }

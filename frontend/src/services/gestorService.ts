@@ -2,23 +2,34 @@ import { apiFetch } from './api';
 import type {
   AddExpensePayload,
   AddGroupMemberPayload,
+  AuthSession,
   CreateGroupPayload,
-  CreateUserPayload,
   Expense,
   Group,
   GroupBalance,
   GroupMember,
+  LoginPayload,
+  RegisterPayload,
   User,
+  UserDebt,
 } from '../types';
 
 export const gestorService = {
-  getUsers: () => apiFetch<User[]>('/users'),
-
-  createUser: (payload: CreateUserPayload) =>
-    apiFetch<User>('/users', {
+  login: (payload: LoginPayload) =>
+    apiFetch<AuthSession>('/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  register: (payload: RegisterPayload) =>
+    apiFetch<AuthSession>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getUsers: () => apiFetch<User[]>('/users'),
+
+  getUserDebts: (userId: number) => apiFetch<UserDebt[]>(`/users/${userId}/debts`),
 
   getGroups: () => apiFetch<Group[]>('/groups'),
 

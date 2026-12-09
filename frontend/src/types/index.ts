@@ -5,6 +5,11 @@ export interface User {
   createdAt: string;
 }
 
+export interface AuthSession {
+  token: string;
+  user: User;
+}
+
 export interface Group {
   id: number;
   name: string;
@@ -62,9 +67,22 @@ export interface GroupBalance {
   transfers: Transfer[];
 }
 
-export interface CreateUserPayload {
+export interface UserDebt {
+  groupId: number;
+  groupName: string;
+  totalOwedCents: number;
+  transfers: Transfer[];
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface RegisterPayload {
   name: string;
   email: string;
+  password: string;
 }
 
 export interface CreateGroupPayload {

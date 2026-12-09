@@ -17,6 +17,9 @@ public class User {
     @Column(nullable = false, unique = true) // Obligatoria y única (ej. email)
     private String email;
 
+    @Column(name = "password_hash", nullable = false)
+    private String passwordHash;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -24,9 +27,10 @@ public class User {
     protected User() {}
 
     // 7. Tu constructor para crear objetos válidos
-    public User(String userName ,String mail) {
+    public User(String userName, String mail, String passwordHash) {
         this.user_name = userName;
         this.email = mail;
+        this.passwordHash = passwordHash;
     }
 
     // 8. Getters (y setters solo para los campos que quieras permitir editar)
@@ -34,5 +38,6 @@ public class User {
     public String getNombre() { return user_name; }
     public Instant getFechaCreacion() { return this.createdAt;}
     public String getEmail() { return this.email;}
+    public String getPasswordHash() { return this.passwordHash; }
 
 }
