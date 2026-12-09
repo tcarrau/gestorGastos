@@ -4,7 +4,7 @@ import { GroupsPanel } from './components/GroupsPanel';
 import { LoginPage } from './pages/LoginPage';
 import { MyDebtsPage } from './pages/MyDebtsPage';
 import { RegisterPage } from './pages/RegisterPage';
-import { loadStoredSession, saveStoredSession } from './services/api';
+import { AUTH_UNAUTHORIZED_EVENT, loadStoredSession, saveStoredSession } from './services/api';
 import { gestorService } from './services/gestorService';
 import type {
   AuthSession,
@@ -122,7 +122,7 @@ export default function App() {
     setSession(newSession);
   }
 
-  function handleLogout() {
+  const handleLogout = useCallback(() => {
     saveStoredSession(null);
     setSession(null);
     setGroups([]);
@@ -131,12 +131,18 @@ export default function App() {
     setMembers([]);
     setExpenses([]);
     setBalance(null);
+    setSettlements([]);
     setDebtsCache(null);
     setDebtsError(null);
     setError(null);
     setActivePage('groups');
     setAuthView('login');
-  }
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleLogout);
+    return () => window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleLogout);
+  }, [handleLogout]);
 
   async function handleCreateGroup(name: string) {
     setError(null);

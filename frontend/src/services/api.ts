@@ -2,6 +2,7 @@ import type { AuthSession } from '../types';
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080/api';
 const AUTH_STORAGE_KEY = 'gestor_gastos_auth';
+export const AUTH_UNAUTHORIZED_EVENT = 'auth:unauthorized';
 
 export function loadStoredSession(): AuthSession | null {
   try {
@@ -35,11 +36,23 @@ export async function apiFetch<T>(endpoint: string, options?: RequestInit): Prom
   });
 
   if (!response.ok) {
+    if (response.status === 401 && !endpoint.startsWith('/auth/')) {
+      saveStoredSession(null);
+      window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT));
+    }
+
     let message = `HTTP ${response.status}: ${response.statusText}`;
     try {
-      const body = (await response.json()) as { message?: string; detail?: string; error?: string };
+      const body = (await response.json()) as {
+        message?: string;
+        detail?: string;
+        error?: string;
+        fieldErrors?: Record<string, string>;
+      };
       if (body.message) {
         message = body.message;
+      } else if (body.fieldErrors && Object.keys(body.fieldErrors).length > 0) {
+        message = Object.values(body.fieldErrors).join('. ');
       } else if (body.detail) {
         message = body.detail;
       } else if (body.error) {

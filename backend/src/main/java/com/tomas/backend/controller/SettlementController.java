@@ -1,13 +1,13 @@
 package com.tomas.backend.controller;
 
+import com.tomas.backend.config.JwtAuthInterceptor;
 import com.tomas.backend.dto.CreateSettlementRequest;
 import com.tomas.backend.dto.SettlementResponse;
-import com.tomas.backend.service.JwtService;
+import com.tomas.backend.service.GroupAuthorizationService;
 import com.tomas.backend.service.SettlementService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -17,15 +17,22 @@ import java.util.List;
 public class SettlementController {
 
     private final SettlementService settlementService;
-    private final JwtService jwtService;
+    private final GroupAuthorizationService groupAuthorizationService;
 
-    public SettlementController(SettlementService settlementService, JwtService jwtService) {
+    public SettlementController(
+        SettlementService settlementService,
+        GroupAuthorizationService groupAuthorizationService
+    ) {
         this.settlementService = settlementService;
-        this.jwtService = jwtService;
+        this.groupAuthorizationService = groupAuthorizationService;
     }
 
     @GetMapping
-    public List<SettlementResponse> findAll(@PathVariable Long groupId) {
+    public List<SettlementResponse> findAll(
+        @PathVariable Long groupId,
+        @RequestAttribute(JwtAuthInterceptor.AUTH_USER_ID_ATTR) Long currentUserId
+    ) {
+        groupAuthorizationService.requireMember(groupId, currentUserId);
         return settlementService.findByGroupId(groupId);
     }
 
@@ -34,23 +41,9 @@ public class SettlementController {
     public SettlementResponse create(
         @PathVariable Long groupId,
         @Valid @RequestBody CreateSettlementRequest request,
-        @RequestHeader(value = "Authorization", required = false) String authHeader
+        @RequestAttribute(JwtAuthInterceptor.AUTH_USER_ID_ATTR) Long currentUserId
     ) {
-        Long authenticatedUserId = extractRequiredUserId(authHeader);
-        return settlementService.create(groupId, request, authenticatedUserId);
-    }
-
-    private Long extractRequiredUserId(String authHeader) {
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            throw new ResponseStatusException(
-                HttpStatus.UNAUTHORIZED,
-                "Debés iniciar sesión para registrar un pago"
-            );
-        }
-        String token = authHeader.substring(7);
-        if (!jwtService.isTokenValid(token)) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token inválido o expirado");
-        }
-        return jwtService.extractUserId(token);
+        groupAuthorizationService.requireMember(groupId, currentUserId);
+        return settlementService.create(groupId, request, currentUserId);
     }
 }
