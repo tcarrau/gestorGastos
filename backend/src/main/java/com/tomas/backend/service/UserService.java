@@ -1,8 +1,10 @@
 package com.tomas.backend.service;
 
 import com.tomas.backend.dto.CreateUserRequest;
+import com.tomas.backend.dto.UserDebtResponse;
 import com.tomas.backend.dto.UserResponse;
 import com.tomas.backend.model.User;
+import com.tomas.backend.repository.ExpenseSplitRepository;
 import com.tomas.backend.repository.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -15,9 +17,11 @@ import java.util.List;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final ExpenseSplitRepository expenseSplitRepository;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, ExpenseSplitRepository expenseSplitRepository) {
         this.userRepository = userRepository;
+        this.expenseSplitRepository = expenseSplitRepository;
     }
 
     @Transactional(readOnly = true)
@@ -25,6 +29,21 @@ public class UserService {
         return userRepository.findAll()
             .stream()
             .map(UserResponse::from)
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserDebtResponse> findDebtsByUserId(Long userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Usuario no encontrado con id: " + userId
+            );
+        }
+
+        return expenseSplitRepository.findDebtsByUserId(userId)
+            .stream()
+            .map(UserDebtResponse::from)
             .toList();
     }
 

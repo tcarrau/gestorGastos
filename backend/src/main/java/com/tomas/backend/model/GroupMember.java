@@ -2,7 +2,6 @@ package com.tomas.backend.model;
 
 import jakarta.persistence.*;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity

@@ -1,6 +1,7 @@
 package com.tomas.backend.controller;
 
 import com.tomas.backend.dto.CreateUserRequest;
+import com.tomas.backend.dto.UserDebtResponse;
 import com.tomas.backend.dto.UserResponse;
 import com.tomas.backend.service.UserService;
 import jakarta.validation.Valid;
@@ -23,6 +24,11 @@ public class UserController {
     @GetMapping
     public List<UserResponse> findAll() {
         return userService.findAll();
+    }
+
+    @GetMapping("/{userId}/debts")
+    public List<UserDebtResponse> findDebts(@PathVariable Long userId) {
+        return userService.findDebtsByUserId(userId);
     }
 
     @PostMapping
