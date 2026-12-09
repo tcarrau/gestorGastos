@@ -13,6 +13,7 @@ import type {
   GroupBalance,
   GroupMember,
   User,
+  UserDebt,
 } from './types';
 
 export default function App() {
@@ -27,6 +28,10 @@ export default function App() {
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [balance, setBalance] = useState<GroupBalance | null>(null);
+
+  const [debtsCache, setDebtsCache] = useState<UserDebt[] | null>(null);
+  const [loadingDebts, setLoadingDebts] = useState(false);
+  const [debtsError, setDebtsError] = useState<string | null>(null);
 
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +74,26 @@ export default function App() {
     }
   }, []);
 
+  const fetchDebts = useCallback(async () => {
+    if (!session) return;
+    setLoadingDebts(true);
+    setDebtsError(null);
+    try {
+      const data = await gestorService.getUserDebts(session.user.id);
+      setDebtsCache(data);
+    } catch (err) {
+      setDebtsError(err instanceof Error ? err.message : 'Error al cargar tus deudas');
+    } finally {
+      setLoadingDebts(false);
+    }
+  }, [session]);
+
+  const loadDebtsIfNeeded = useCallback(() => {
+    if (debtsCache === null && !loadingDebts) {
+      void fetchDebts();
+    }
+  }, [debtsCache, loadingDebts, fetchDebts]);
+
   useEffect(() => {
     if (session) {
       void loadDashboardData();
@@ -87,6 +112,7 @@ export default function App() {
 
   function handleAuthSuccess(newSession: AuthSession) {
     saveStoredSession(newSession);
+    setDebtsCache(null);
     setActivePage('groups');
     setSession(newSession);
   }
@@ -100,6 +126,8 @@ export default function App() {
     setMembers([]);
     setExpenses([]);
     setBalance(null);
+    setDebtsCache(null);
+    setDebtsError(null);
     setError(null);
     setActivePage('groups');
     setAuthView('login');
@@ -138,8 +166,11 @@ export default function App() {
     if (selectedGroupId === null) return;
     setError(null);
     try {
-      await gestorService.createExpense(selectedGroupId, payload);
-      await loadGroupDetail(selectedGroupId);
+      const created = await gestorService.createExpense(selectedGroupId, payload);
+      setExpenses((prev) => [created, ...prev]);
+      setDebtsCache(null);
+      const updatedBalance = await gestorService.getGroupBalances(selectedGroupId);
+      setBalance(updatedBalance);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al crear gasto');
       throw err;
@@ -199,7 +230,12 @@ export default function App() {
 
       {activePage === 'debts' ? (
         <MyDebtsPage
-          userId={session.user.id}
+          debts={debtsCache}
+          loading={loadingDebts}
+          error={debtsError}
+          onLoadIfNeeded={loadDebtsIfNeeded}
+          onReload={() => void fetchDebts()}
+          onDismissError={() => setDebtsError(null)}
           onOpenGroup={handleOpenGroupFromDebts}
           onBack={() => setActivePage('groups')}
         />

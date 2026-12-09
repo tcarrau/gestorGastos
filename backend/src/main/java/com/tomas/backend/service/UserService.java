@@ -9,6 +9,7 @@ import com.tomas.backend.model.ExpenseGroup;
 import com.tomas.backend.model.User;
 import com.tomas.backend.repository.GroupMemberRepository;
 import com.tomas.backend.repository.UserRepository;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -46,6 +47,7 @@ public class UserService {
             .toList();
     }
 
+    @Cacheable(value = "userDebts", key = "#userId")
     @Transactional(readOnly = true)
     public List<UserDebtResponse> findDebtsByUserId(Long userId) {
         if (!userRepository.existsById(userId)) {

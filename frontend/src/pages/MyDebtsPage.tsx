@@ -1,36 +1,34 @@
-import { useCallback, useEffect, useState } from 'react';
-import { formatCents, gestorService } from '../services/gestorService';
+import { useEffect } from 'react';
+import { formatCents } from '../services/gestorService';
 import type { UserDebt } from '../types';
 
 interface MyDebtsPageProps {
-  userId: number;
+  debts: UserDebt[] | null;
+  loading: boolean;
+  error: string | null;
+  onLoadIfNeeded: () => void;
+  onReload: () => void;
+  onDismissError: () => void;
   onOpenGroup: (groupId: number) => void;
   onBack: () => void;
 }
 
-export function MyDebtsPage({ userId, onOpenGroup, onBack }: MyDebtsPageProps) {
-  const [debts, setDebts] = useState<UserDebt[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadDebts = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await gestorService.getUserDebts(userId);
-      setDebts(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al cargar tus deudas');
-    } finally {
-      setLoading(false);
-    }
-  }, [userId]);
-
+export function MyDebtsPage({
+  debts,
+  loading,
+  error,
+  onLoadIfNeeded,
+  onReload,
+  onDismissError,
+  onOpenGroup,
+  onBack,
+}: MyDebtsPageProps) {
   useEffect(() => {
-    void loadDebts();
-  }, [loadDebts]);
+    onLoadIfNeeded();
+  }, [onLoadIfNeeded]);
 
-  const totalOwedCents = debts.reduce((acc, d) => acc + d.totalOwedCents, 0);
+  const list = debts ?? [];
+  const totalOwedCents = list.reduce((acc, d) => acc + d.totalOwedCents, 0);
 
   return (
     <div className="detail-stack">
@@ -40,13 +38,13 @@ export function MyDebtsPage({ userId, onOpenGroup, onBack }: MyDebtsPageProps) {
           <span className="muted">
             {loading
               ? 'Calculando balances...'
-              : debts.length === 0
+              : list.length === 0
                 ? 'Estás al día en todos tus grupos'
                 : `Total adeudado: ${formatCents(totalOwedCents)}`}
           </span>
         </div>
         <div className="row">
-          <button type="button" className="secondary" onClick={() => void loadDebts()} disabled={loading}>
+          <button type="button" className="secondary" onClick={onReload} disabled={loading}>
             {loading ? 'Cargando...' : 'Recargar'}
           </button>
           <button type="button" className="secondary" onClick={onBack}>
@@ -58,23 +56,23 @@ export function MyDebtsPage({ userId, onOpenGroup, onBack }: MyDebtsPageProps) {
       {error && (
         <div className="error-banner" role="alert">
           <span>{error}</span>
-          <button type="button" className="close-btn" onClick={() => setError(null)}>
+          <button type="button" className="close-btn" onClick={onDismissError}>
             ×
           </button>
         </div>
       )}
 
-      {loading ? (
+      {loading && debts === null ? (
         <section className="card empty-state">
           <p className="muted">Cargando tus deudas...</p>
         </section>
-      ) : debts.length === 0 ? (
+      ) : list.length === 0 ? (
         <section className="card empty-state">
           <p className="muted">No tenés deudas actuales en ningún grupo.</p>
         </section>
       ) : (
         <div className="detail-stack">
-          {debts.map((debt) => (
+          {list.map((debt) => (
             <section key={debt.groupId} className="card">
               <div className="panel-header">
                 <h2>{debt.groupName}</h2>
