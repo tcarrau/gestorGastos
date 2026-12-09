@@ -31,7 +31,7 @@ export function GroupsPanel({
 
   return (
     <section className="card">
-      <h2>Grupos ({groups.length})</h2>
+      <h2>Tus grupos ({groups.length})</h2>
       <form onSubmit={handleSubmit} className="row">
         <input
           type="text"

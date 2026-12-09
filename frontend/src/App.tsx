@@ -1,11 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
 import { GroupDetailPanel } from './components/GroupDetailPanel';
 import { GroupsPanel } from './components/GroupsPanel';
-import { UsersPanel } from './components/UsersPanel';
+import { LoginPage } from './pages/LoginPage';
+import { MyDebtsPage } from './pages/MyDebtsPage';
+import { RegisterPage } from './pages/RegisterPage';
+import { loadStoredSession, saveStoredSession } from './services/api';
 import { gestorService } from './services/gestorService';
-import type { Expense, Group, GroupBalance, GroupMember, User } from './types';
+import type {
+  AuthSession,
+  Expense,
+  Group,
+  GroupBalance,
+  GroupMember,
+  User,
+} from './types';
 
 export default function App() {
+  const [session, setSession] = useState<AuthSession | null>(() => loadStoredSession());
+  const [authView, setAuthView] = useState<'login' | 'register'>('login');
+  const [activePage, setActivePage] = useState<'groups' | 'debts'>('groups');
+
   const [users, setUsers] = useState<User[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null);
@@ -17,7 +31,7 @@ export default function App() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadInitialData = useCallback(async () => {
+  const loadDashboardData = useCallback(async () => {
     setError(null);
     try {
       const [loadedUsers, loadedGroups] = await Promise.all([
@@ -32,7 +46,7 @@ export default function App() {
           : (loadedGroups[0]?.id ?? null)
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al cargar datos iniciales');
+      setError(err instanceof Error ? err.message : 'Error al cargar tus grupos');
     }
   }, []);
 
@@ -56,35 +70,46 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    void loadInitialData();
-  }, [loadInitialData]);
+    if (session) {
+      void loadDashboardData();
+    }
+  }, [session, loadDashboardData]);
 
   useEffect(() => {
-    if (selectedGroupId !== null) {
+    if (session && activePage === 'groups' && selectedGroupId !== null) {
       void loadGroupDetail(selectedGroupId);
-    } else {
+    } else if (selectedGroupId === null) {
       setMembers([]);
       setExpenses([]);
       setBalance(null);
     }
-  }, [selectedGroupId, loadGroupDetail]);
+  }, [session, activePage, selectedGroupId, loadGroupDetail]);
 
-  async function handleCreateUser(name: string, email: string) {
+  function handleAuthSuccess(newSession: AuthSession) {
+    saveStoredSession(newSession);
+    setActivePage('groups');
+    setSession(newSession);
+  }
+
+  function handleLogout() {
+    saveStoredSession(null);
+    setSession(null);
+    setGroups([]);
+    setUsers([]);
+    setSelectedGroupId(null);
+    setMembers([]);
+    setExpenses([]);
+    setBalance(null);
     setError(null);
-    try {
-      const created = await gestorService.createUser({ name, email });
-      setUsers((prev) => [...prev, created]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al crear usuario');
-      throw err;
-    }
+    setActivePage('groups');
+    setAuthView('login');
   }
 
   async function handleCreateGroup(name: string) {
     setError(null);
     try {
       const created = await gestorService.createGroup({ name });
-      setGroups((prev) => [...prev, created]);
+      setGroups((prev) => [created, ...prev]);
       setSelectedGroupId(created.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al crear grupo');
@@ -121,57 +146,108 @@ export default function App() {
     }
   }
 
+  function handleOpenGroupFromDebts(groupId: number) {
+    setSelectedGroupId(groupId);
+    setActivePage('groups');
+  }
+
+  if (!session) {
+    return authView === 'login' ? (
+      <LoginPage
+        onSuccess={handleAuthSuccess}
+        onSwitchToRegister={() => setAuthView('register')}
+      />
+    ) : (
+      <RegisterPage
+        onSuccess={handleAuthSuccess}
+        onSwitchToLogin={() => setAuthView('login')}
+      />
+    );
+  }
+
   const selectedGroup = groups.find((g) => g.id === selectedGroupId) ?? null;
 
   return (
     <div className="app">
       <header className="topbar">
-        <h1>Gestor de Gastos</h1>
-        <button type="button" className="secondary" onClick={() => void loadInitialData()}>
-          Recargar todo
-        </button>
-      </header>
-
-      {error && (
-        <div className="error-banner" role="alert">
-          <span>{error}</span>
-          <button type="button" className="close-btn" onClick={() => setError(null)}>
-            ×
+        <div>
+          <h1>Gestor de Gastos</h1>
+          <span className="muted">
+            Hola, <strong>{session.user.name}</strong> ({session.user.email})
+          </span>
+        </div>
+        <div className="row">
+          <button
+            type="button"
+            className={activePage === 'groups' ? '' : 'secondary'}
+            onClick={() => setActivePage('groups')}
+          >
+            Tus grupos
+          </button>
+          <button
+            type="button"
+            className={activePage === 'debts' ? '' : 'secondary'}
+            onClick={() => setActivePage('debts')}
+          >
+            Mis deudas
+          </button>
+          <button type="button" className="secondary" onClick={handleLogout}>
+            Cerrar sesión
           </button>
         </div>
-      )}
+      </header>
 
-      <div className="layout">
-        <aside className="sidebar">
-          <GroupsPanel
-            groups={groups}
-            selectedGroupId={selectedGroupId}
-            onSelectGroup={setSelectedGroupId}
-            onCreateGroup={handleCreateGroup}
-          />
-          <UsersPanel users={users} onCreateUser={handleCreateUser} />
-        </aside>
-
-        <main className="main">
-          {selectedGroup ? (
-            <GroupDetailPanel
-              group={selectedGroup}
-              allUsers={users}
-              members={members}
-              expenses={expenses}
-              balance={balance}
-              loading={loadingDetail}
-              onAddMember={handleAddMember}
-              onAddExpense={handleAddExpense}
-              onRefresh={() => void loadGroupDetail(selectedGroup.id)}
-            />
-          ) : (
-            <section className="card empty-state">
-              <p className="muted">Seleccioná o creá un grupo en la columna izquierda para ver sus miembros, gastos y balances.</p>
-            </section>
+      {activePage === 'debts' ? (
+        <MyDebtsPage
+          userId={session.user.id}
+          onOpenGroup={handleOpenGroupFromDebts}
+          onBack={() => setActivePage('groups')}
+        />
+      ) : (
+        <>
+          {error && (
+            <div className="error-banner" role="alert">
+              <span>{error}</span>
+              <button type="button" className="close-btn" onClick={() => setError(null)}>
+                ×
+              </button>
+            </div>
           )}
-        </main>
-      </div>
+
+          <div className="layout">
+            <aside className="sidebar">
+              <GroupsPanel
+                groups={groups}
+                selectedGroupId={selectedGroupId}
+                onSelectGroup={setSelectedGroupId}
+                onCreateGroup={handleCreateGroup}
+              />
+            </aside>
+
+            <main className="main">
+              {selectedGroup ? (
+                <GroupDetailPanel
+                  group={selectedGroup}
+                  allUsers={users}
+                  members={members}
+                  expenses={expenses}
+                  balance={balance}
+                  loading={loadingDetail}
+                  onAddMember={handleAddMember}
+                  onAddExpense={handleAddExpense}
+                  onRefresh={() => void loadGroupDetail(selectedGroup.id)}
+                />
+              ) : (
+                <section className="card empty-state">
+                  <p className="muted">
+                    Todavía no pertenecés a ningún grupo. Creá uno a la izquierda o pedí que te agreguen con tu email ({session.user.email}).
+                  </p>
+                </section>
+              )}
+            </main>
+          </div>
+        </>
+      )}
     </div>
   );
 }
