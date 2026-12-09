@@ -74,6 +74,21 @@ export interface UserDebt {
   transfers: Transfer[];
 }
 
+export interface Settlement {
+  id: number;
+  groupId: number;
+  fromUser: UserSummary;
+  toUser: UserSummary;
+  amountCents: number;
+  paidAt: string;
+}
+
+export interface CreateSettlementPayload {
+  fromUserId: number;
+  toUserId: number;
+  amountCents: number;
+}
+
 export interface LoginPayload {
   email: string;
   password: string;

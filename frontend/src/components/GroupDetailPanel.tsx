@@ -1,13 +1,23 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatCents } from '../services/gestorService';
-import type { Expense, Group, GroupBalance, GroupMember, User } from '../types';
+import type {
+  CreateSettlementPayload,
+  Expense,
+  Group,
+  GroupBalance,
+  GroupMember,
+  Settlement,
+  User,
+} from '../types';
 
 interface GroupDetailPanelProps {
   group: Group;
+  currentUserId: number;
   allUsers: User[];
   members: GroupMember[];
   expenses: Expense[];
   balance: GroupBalance | null;
+  settlements: Settlement[];
   loading: boolean;
   onAddMember: (email: string) => Promise<void>;
   onAddExpense: (payload: {
@@ -16,18 +26,22 @@ interface GroupDetailPanelProps {
     paidById: number;
     participantIds: number[];
   }) => Promise<void>;
+  onRecordSettlement: (payload: CreateSettlementPayload) => Promise<void>;
   onRefresh: () => void;
 }
 
 export function GroupDetailPanel({
   group,
+  currentUserId,
   allUsers,
   members,
   expenses,
   balance,
+  settlements,
   loading,
   onAddMember,
   onAddExpense,
+  onRecordSettlement,
   onRefresh,
 }: GroupDetailPanelProps) {
   const [memberEmail, setMemberEmail] = useState('');
@@ -38,6 +52,7 @@ export function GroupDetailPanel({
   const [paidById, setPaidById] = useState<number | ''>('');
   const [participantIds, setParticipantIds] = useState<number[]>([]);
   const [addingExpense, setAddingExpense] = useState(false);
+  const [settlingKey, setSettlingKey] = useState<string | null>(null);
 
   useEffect(() => {
     const memberUserIds = members.map((m) => m.userId);
@@ -85,6 +100,20 @@ export function GroupDetailPanel({
       setAmountInput('');
     } finally {
       setAddingExpense(false);
+    }
+  }
+
+  async function handleSettleTransfer(
+    key: string,
+    fromUserId: number,
+    toUserId: number,
+    amountCents: number
+  ) {
+    setSettlingKey(key);
+    try {
+      await onRecordSettlement({ fromUserId, toUserId, amountCents });
+    } finally {
+      setSettlingKey(null);
     }
   }
 
@@ -185,17 +214,57 @@ export function GroupDetailPanel({
                 <p className="muted">Todas las cuentas están saldadas.</p>
               ) : (
                 <ul className="list">
-                  {balance.transfers.map((t, idx) => (
-                    <li key={`${t.fromUser.id}-${t.toUser.id}-${idx}`} className="transfer-item">
-                      <span>
-                        <strong>{t.fromUser.name}</strong> → <strong>{t.toUser.name}</strong>
-                      </span>
-                      <span className="amount">{formatCents(t.amountCents)}</span>
-                    </li>
-                  ))}
+                  {balance.transfers.map((t, idx) => {
+                    const key = `${t.fromUser.id}-${t.toUser.id}-${idx}`;
+                    const canSettle =
+                      currentUserId === t.fromUser.id || currentUserId === t.toUser.id;
+                    return (
+                      <li key={key} className="transfer-item">
+                        <span>
+                          <strong>{t.fromUser.name}</strong> → <strong>{t.toUser.name}</strong>
+                        </span>
+                        <div className="row">
+                          <span className="amount">{formatCents(t.amountCents)}</span>
+                          {canSettle && (
+                            <button
+                              type="button"
+                              className="secondary"
+                              disabled={settlingKey !== null}
+                              onClick={() =>
+                                void handleSettleTransfer(
+                                  key,
+                                  t.fromUser.id,
+                                  t.toUser.id,
+                                  t.amountCents
+                                )
+                              }
+                            >
+                              {settlingKey === key ? 'Guardando...' : 'Marcar como pagado'}
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
+
+            {settlements.length > 0 && (
+              <div className="transfers">
+                <h3>Pagos registrados ({settlements.length})</h3>
+                <ul className="list">
+                  {settlements.map((s) => (
+                    <li key={s.id} className="transfer-item">
+                      <span>
+                        <strong>{s.fromUser.name}</strong> pagó a <strong>{s.toUser.name}</strong>
+                      </span>
+                      <span className="positive amount">{formatCents(s.amountCents)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </>
         )}
       </section>
