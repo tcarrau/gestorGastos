@@ -4,12 +4,14 @@ import type {
   AddGroupMemberPayload,
   AuthSession,
   CreateGroupPayload,
+  CreateSettlementPayload,
   Expense,
   Group,
   GroupBalance,
   GroupMember,
   LoginPayload,
   RegisterPayload,
+  Settlement,
   User,
   UserDebt,
 } from '../types';
@@ -59,6 +61,15 @@ export const gestorService = {
 
   getGroupBalances: (groupId: number) =>
     apiFetch<GroupBalance>(`/groups/${groupId}/balances`),
+
+  getGroupSettlements: (groupId: number) =>
+    apiFetch<Settlement[]>(`/groups/${groupId}/settlements`),
+
+  createSettlement: (groupId: number, payload: CreateSettlementPayload) =>
+    apiFetch<Settlement>(`/groups/${groupId}/settlements`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };
 
 export function formatCents(cents: number): string {

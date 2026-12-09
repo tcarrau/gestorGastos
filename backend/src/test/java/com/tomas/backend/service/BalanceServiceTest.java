@@ -8,11 +8,13 @@ import com.tomas.backend.model.Expense;
 import com.tomas.backend.model.ExpenseGroup;
 import com.tomas.backend.model.ExpenseSplit;
 import com.tomas.backend.model.GroupMember;
+import com.tomas.backend.model.Settlement;
 import com.tomas.backend.model.User;
 import com.tomas.backend.repository.ExpenseGroupRepository;
 import com.tomas.backend.repository.ExpenseRepository;
 import com.tomas.backend.repository.ExpenseSplitRepository;
 import com.tomas.backend.repository.GroupMemberRepository;
+import com.tomas.backend.repository.SettlementRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -44,6 +46,9 @@ class BalanceServiceTest {
 
     @Mock
     private ExpenseSplitRepository expenseSplitRepository;
+
+    @Mock
+    private SettlementRepository settlementRepository;
 
     @InjectMocks
     private BalanceService balanceService;
@@ -155,7 +160,7 @@ class BalanceServiceTest {
             .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND));
 
-        verifyNoInteractions(groupMemberRepository, expenseRepository, expenseSplitRepository);
+        verifyNoInteractions(groupMemberRepository, expenseRepository, expenseSplitRepository, settlementRepository);
     }
 
     @Test
@@ -171,6 +176,7 @@ class BalanceServiceTest {
             new GroupMember(group, u2)
         ));
         when(expenseRepository.findByGroupIdWithPaidBy(1L)).thenReturn(List.of());
+        when(settlementRepository.findByGroupIdWithUsers(1L)).thenReturn(List.of());
 
         GroupBalanceResponse response = balanceService.getGroupBalance(1L);
 
@@ -203,6 +209,7 @@ class BalanceServiceTest {
             new GroupMember(group, u3)
         ));
         when(expenseRepository.findByGroupIdWithPaidBy(1L)).thenReturn(List.of(e1, e2));
+        when(settlementRepository.findByGroupIdWithUsers(1L)).thenReturn(List.of());
         when(expenseSplitRepository.findByExpenseIdInWithUser(List.of(10L, 11L))).thenReturn(List.of(
             new ExpenseSplit(e1, u1, 2000L),
             new ExpenseSplit(e1, u2, 2000L),
@@ -225,6 +232,47 @@ class BalanceServiceTest {
         assertThat(response.transfers()).containsExactly(
             new TransferResponse(carol, alice, 3500L),
             new TransferResponse(bob, alice, 500L)
+        );
+    }
+
+    @Test
+    @DisplayName("getGroupBalance descuenta pagos parciales y totales registrados en Settlement")
+    void getGroupBalanceAccountsForSettlements() {
+        ExpenseGroup group = group(1L, "Viaje");
+        User u1 = user(1L, "Alice", "alice@mail.com");
+        User u2 = user(2L, "Bob", "bob@mail.com");
+        User u3 = user(3L, "Carol", "carol@mail.com");
+
+        // Alice paga 6000 entre los 3 (2000 c/u): Alice +4000, Bob -2000, Carol -2000
+        Expense e1 = expense(10L, "Hotel", 6000L, group, u1);
+        // Bob salda toda su deuda (2000) y Carol hace un pago parcial (500)
+        Settlement s1 = new Settlement(group, u2, u1, 2000L);
+        Settlement s2 = new Settlement(group, u3, u1, 500L);
+
+        when(groupRepository.existsById(1L)).thenReturn(true);
+        when(groupMemberRepository.findByGroupIdWithUser(1L)).thenReturn(List.of(
+            new GroupMember(group, u1),
+            new GroupMember(group, u2),
+            new GroupMember(group, u3)
+        ));
+        when(expenseRepository.findByGroupIdWithPaidBy(1L)).thenReturn(List.of(e1));
+        when(expenseSplitRepository.findByExpenseIdInWithUser(List.of(10L))).thenReturn(List.of(
+            new ExpenseSplit(e1, u1, 2000L),
+            new ExpenseSplit(e1, u2, 2000L),
+            new ExpenseSplit(e1, u3, 2000L)
+        ));
+        when(settlementRepository.findByGroupIdWithUsers(1L)).thenReturn(List.of(s1, s2));
+
+        GroupBalanceResponse response = balanceService.getGroupBalance(1L);
+
+        // Netos después de los pagos: Alice +1500, Bob 0, Carol -1500
+        assertThat(response.balances()).containsExactly(
+            new MemberBalanceResponse(alice, 6000L, 2000L, 1500L),
+            new MemberBalanceResponse(bob, 0L, 2000L, 0L),
+            new MemberBalanceResponse(carol, 0L, 2000L, -1500L)
+        );
+        assertThat(response.transfers()).containsExactly(
+            new TransferResponse(carol, alice, 1500L)
         );
     }
 

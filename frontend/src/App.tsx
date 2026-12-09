@@ -8,10 +8,12 @@ import { loadStoredSession, saveStoredSession } from './services/api';
 import { gestorService } from './services/gestorService';
 import type {
   AuthSession,
+  CreateSettlementPayload,
   Expense,
   Group,
   GroupBalance,
   GroupMember,
+  Settlement,
   User,
   UserDebt,
 } from './types';
@@ -28,6 +30,7 @@ export default function App() {
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [balance, setBalance] = useState<GroupBalance | null>(null);
+  const [settlements, setSettlements] = useState<Settlement[]>([]);
 
   const [debtsCache, setDebtsCache] = useState<UserDebt[] | null>(null);
   const [loadingDebts, setLoadingDebts] = useState(false);
@@ -59,14 +62,16 @@ export default function App() {
     setLoadingDetail(true);
     setError(null);
     try {
-      const [loadedMembers, loadedExpenses, loadedBalance] = await Promise.all([
+      const [loadedMembers, loadedExpenses, loadedBalance, loadedSettlements] = await Promise.all([
         gestorService.getGroupMembers(groupId),
         gestorService.getGroupExpenses(groupId),
         gestorService.getGroupBalances(groupId),
+        gestorService.getGroupSettlements(groupId),
       ]);
       setMembers(loadedMembers);
       setExpenses(loadedExpenses);
       setBalance(loadedBalance);
+      setSettlements(loadedSettlements);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cargar el detalle del grupo');
     } finally {
@@ -89,10 +94,10 @@ export default function App() {
   }, [session]);
 
   const loadDebtsIfNeeded = useCallback(() => {
-    if (debtsCache === null && !loadingDebts) {
+    if (debtsCache === null && !loadingDebts && debtsError === null) {
       void fetchDebts();
     }
-  }, [debtsCache, loadingDebts, fetchDebts]);
+  }, [debtsCache, loadingDebts, debtsError, fetchDebts]);
 
   useEffect(() => {
     if (session) {
@@ -173,6 +178,21 @@ export default function App() {
       setBalance(updatedBalance);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al crear gasto');
+      throw err;
+    }
+  }
+
+  async function handleRecordSettlement(payload: CreateSettlementPayload) {
+    if (selectedGroupId === null) return;
+    setError(null);
+    try {
+      const created = await gestorService.createSettlement(selectedGroupId, payload);
+      setSettlements((prev) => [created, ...prev]);
+      setDebtsCache(null);
+      const updatedBalance = await gestorService.getGroupBalances(selectedGroupId);
+      setBalance(updatedBalance);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al registrar el pago');
       throw err;
     }
   }
@@ -264,13 +284,16 @@ export default function App() {
               {selectedGroup ? (
                 <GroupDetailPanel
                   group={selectedGroup}
+                  currentUserId={session.user.id}
                   allUsers={users}
                   members={members}
                   expenses={expenses}
                   balance={balance}
+                  settlements={settlements}
                   loading={loadingDetail}
                   onAddMember={handleAddMember}
                   onAddExpense={handleAddExpense}
+                  onRecordSettlement={handleRecordSettlement}
                   onRefresh={() => void loadGroupDetail(selectedGroup.id)}
                 />
               ) : (
